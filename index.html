@@ -12,6 +12,7 @@
 <meta name="theme-color" content="#16191d" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <title>Game Taps</title>
 <style>
   /* light and dark: the system's choice (Auto), or one picked under Appearance */
@@ -33,9 +34,13 @@
   html, body { margin:0; background:var(--bg); color:var(--text);
                font:16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 18px); }
-  header { display:flex; align-items:baseline; justify-content:space-between; }
+  header { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+  #timer { text-align:right; line-height:1.15; }
+  #half { color:var(--dim); font-size:14px; margin-right:6px; }
+  #elapsed { font-variant-numeric:tabular-nums; font-size:26px; font-weight:700; }
+  .tap .h { font-variant-numeric:tabular-nums; color:var(--dim); font-size:13px; min-width:58px; }
   h1 { font-size:20px; margin:0; }
-  #clock { font-variant-numeric:tabular-nums; color:var(--dim); font-size:15px; }
+  #clock { font-variant-numeric:tabular-nums; color:var(--dim); font-size:14px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:12px; }
   .row { display:flex; gap:8px; align-items:center; }
   input { flex:1; min-width:0; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line);
@@ -89,7 +94,9 @@
 </script>
 </head>
 <body>
-<header><h1>Game Taps</h1><span id="clock"></span></header>
+<header><h1>Game Taps</h1>
+  <div id="timer"><div id="running" hidden><span id="half"></span><span id="elapsed"></span></div><div id="clock"></div></div>
+</header>
 
 <div class="card">
   <div class="row"><input id="opp" placeholder="Opponent (optional)" autocomplete="off"><span class="dim" id="day"></span></div>
@@ -173,7 +180,7 @@ function render() {
   $('count').textContent = n ? `${n} tapped` : 'tap right after it happens';
   const items = cur.moments.map((m, i) => ({ ...m, i })).sort((a, b) => b.t - a.t);
   $('list').innerHTML = items.length ? items.map(m => `<div class="tap${m.i === openRow ? ' open' : ''}" data-row="${m.i}">
-    <span class="t">${hms(m.t)}</span>
+    <span class="t">${hms(m.t)}</span>${(at => at ? `<span class="h">${at.h} ${mmss(at.since)}</span>` : '')(halfAt(m.t))}
     <span class="l">${[m.label, m.ago ? agoText(m.ago) : ''].filter(Boolean).map(esc).join(' · ') || (m.i === openRow ? '' : 'tap to label')}</span>
     <button data-del="${m.i}" aria-label="Remove">✕</button>
     ${m.i === openRow ? `<div class="pick">${LABELS.map(l => `<button data-set="${l}" class="${m.label === l ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}</div>`).join('')
@@ -201,6 +208,7 @@ function render() {
     if (!confirm('Delete this game\'s taps from this phone?')) return;
     delete store.games[b.dataset.rm]; save(); render();
   });
+  tick();
   const theme = localStorage.getItem('game-taps-theme') || 'auto';
   $('theme').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
 }
@@ -269,8 +277,22 @@ $('share').onclick = async () => {
 };
 
 // the clock, and keeping the screen on during the game where the phone allows it
-setInterval(() => $('clock').textContent = hms(Date.now()), 500);
-$('clock').textContent = hms(Date.now());
+// the clock, and a count-up timer for the half (from its kickoff tap; just for you: taps are saved as clock times)
+function mmss(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${p2(s % 60)}`; }
+function halfAt(t) {  // the half a time is in, and how far into it: {h: '1st', since: ms} or null
+  const k1 = cur.kickoffs['1'], k2 = cur.kickoffs['2'];
+  if (k2 && t >= k2) return { h: '2nd', since: t - k2 };
+  if (k1 && t >= k1) return { h: '1st', since: t - k1 };
+  return null;
+}
+function tick() {
+  const now = Date.now(), at = halfAt(now);
+  $('clock').textContent = hms(now);
+  const show = at && at.since < 3 * 3600e3;  // stop showing it long after the game
+  $('running').hidden = !show;
+  if (show) { $('half').textContent = at.h + ' half'; $('elapsed').textContent = mmss(at.since); }
+}
+setInterval(tick, 250);
 async function keepAwake() { try { await navigator.wakeLock.request('screen'); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 keepAwake();
