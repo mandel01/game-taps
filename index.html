@@ -35,10 +35,7 @@
                font:16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   body { padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 18px); }
   header { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
-  #timer { text-align:right; line-height:1.15; }
-  #half { color:var(--dim); font-size:14px; margin-right:6px; }
-  #elapsed { font-variant-numeric:tabular-nums; font-size:26px; font-weight:700; }
-  .tap .h { font-variant-numeric:tabular-nums; color:var(--dim); font-size:13px; min-width:58px; }
+  .tap .h { color:var(--dim); font-size:14px; min-width:62px; }
   h1 { font-size:20px; margin:0; }
   #clock { font-variant-numeric:tabular-nums; color:var(--dim); font-size:14px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:12px; }
@@ -57,6 +54,10 @@
             transition:background .15s; }
   #moment:active { background:var(--big); }
   #moment small { display:block; font-size:15px; font-weight:600; margin-top:6px; opacity:.75; }
+  #moment .half { display:block; font-size:17px; font-weight:600; opacity:.75; }
+  #moment .elapsed { display:block; font-size:76px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums;
+                     letter-spacing:-.02em; }
+  #moment.running .label { font-size:22px; }
   #moment.flash { background:var(--big-flash); transition:none; }
   #missed { width:100%; margin-top:8px; color:var(--dim); background:transparent; }
   .chips { display:none; gap:8px; margin-top:8px; flex-wrap:wrap; }
@@ -66,7 +67,7 @@
   .chips .hint { flex-basis:100%; color:var(--dim); font-size:13px; text-align:center; }
   .tap { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
   .tap:first-child { border-top:none; }
-  .tap .t { font-variant-numeric:tabular-nums; font-weight:600; }
+  .tap .t { font-variant-numeric:tabular-nums; font-weight:700; font-size:18px; min-width:58px; }
   .tap .l { color:var(--dim); flex:1; }
   .tap { cursor:pointer; flex-wrap:wrap; }
   .tap.open { background:var(--raised); margin:0 -8px; padding:8px; border-radius:8px; }
@@ -94,9 +95,7 @@
 </script>
 </head>
 <body>
-<header><h1>Game Taps</h1>
-  <div id="timer"><div id="running" hidden><span id="half"></span><span id="elapsed"></span></div><div id="clock"></div></div>
-</header>
+<header><h1>Game Taps</h1><span id="clock"></span></header>
 
 <div class="card">
   <div class="row"><input id="opp" placeholder="Opponent (optional)" autocomplete="off"><span class="dim" id="day"></span></div>
@@ -106,7 +105,7 @@
   </div>
 </div>
 
-<button id="moment">Good play<small id="count">tap right after it happens</small></button>
+<button id="moment"><span class="half" id="half" hidden></span><span class="elapsed" id="elapsed" hidden></span><span class="label">Good play</span><small id="count">tap right after it happens</small></button>
 <div class="chips" id="labels">
   <button data-l="Defense">Defense</button><button data-l="Attack">Attack</button>
   <button data-l="Goal">Goal</button><button data-l="Great">Great</button>
@@ -180,7 +179,8 @@ function render() {
   $('count').textContent = n ? `${n} tapped` : 'tap right after it happens';
   const items = cur.moments.map((m, i) => ({ ...m, i })).sort((a, b) => b.t - a.t);
   $('list').innerHTML = items.length ? items.map(m => `<div class="tap${m.i === openRow ? ' open' : ''}" data-row="${m.i}">
-    <span class="t">${hms(m.t)}</span>${(at => at ? `<span class="h">${at.h} ${mmss(at.since)}</span>` : '')(halfAt(m.t))}
+    ${(at => at ? `<span class="t">${mmss(at.since)}</span><span class="h">${at.h} half</span>`
+                : `<span class="t">${hms(m.t)}</span><span class="h">before kickoff</span>`)(halfAt(m.t))}
     <span class="l">${[m.label, m.ago ? agoText(m.ago) : ''].filter(Boolean).map(esc).join(' · ') || (m.i === openRow ? '' : 'tap to label')}</span>
     <button data-del="${m.i}" aria-label="Remove">✕</button>
     ${m.i === openRow ? `<div class="pick">${LABELS.map(l => `<button data-set="${l}" class="${m.label === l ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}</div>`).join('')
@@ -289,7 +289,8 @@ function tick() {
   const now = Date.now(), at = halfAt(now);
   $('clock').textContent = hms(now);
   const show = at && at.since < 3 * 3600e3;  // stop showing it long after the game
-  $('running').hidden = !show;
+  $('half').hidden = $('elapsed').hidden = !show;
+  $('moment').classList.toggle('running', !!show);
   if (show) { $('half').textContent = at.h + ' half'; $('elapsed').textContent = mmss(at.since); }
 }
 setInterval(tick, 250);
