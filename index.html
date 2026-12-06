@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Game Taps">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f3f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16191d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Game Taps</title>
+<style>
+  /* light and dark: the system's choice (Auto), or one picked under Appearance */
+  :root, :root[data-theme="light"] {
+    --bg:#f2f3f5; --panel:#ffffff; --raised:#e9ecef; --line:#d9dde2; --text:#1d2228; --dim:#6b7480;
+    --done:#2f7d57; --danger:#b5403a; --flash:#d6dbe1; --big:#6cb4e6; --big-text:#0b1b28; --big-flash:#a9d4f3;
+    color-scheme:light; }
+  :root[data-theme="dark"] {
+    --bg:#16191d; --panel:#1f2328; --raised:#2a2f36; --line:#343a42; --text:#e8ebee; --dim:#8f98a3;
+    --done:#6cc497; --danger:#ff8a80; --flash:#3a414a; --big:#5fa9dd; --big-text:#08131c; --big-flash:#9fd0f2;
+    color-scheme:dark; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#16191d; --panel:#1f2328; --raised:#2a2f36; --line:#343a42; --text:#e8ebee; --dim:#8f98a3;
+      --done:#6cc497; --danger:#ff8a80; --flash:#3a414a; --big:#5fa9dd; --big-text:#08131c; --big-flash:#9fd0f2;
+    color-scheme:dark; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text);
+               font:16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 18px); }
+  header { display:flex; align-items:baseline; justify-content:space-between; }
+  h1 { font-size:20px; margin:0; }
+  #clock { font-variant-numeric:tabular-nums; color:var(--dim); font-size:15px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:12px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  input { flex:1; min-width:0; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line);
+          border-radius:8px; padding:9px 10px; }
+  button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--line); border-radius:10px;
+           padding:10px 12px; touch-action:manipulation; cursor:pointer; }
+  button:active { background:var(--flash); }
+  .kick { flex:1; padding:14px 8px; font-weight:600; }
+  .kick small { display:block; font-weight:400; color:var(--dim); font-size:13px; margin-top:2px; }
+  .kick.done { border-color:var(--done); }
+  .kick.done small { color:var(--done); }
+  #moment { width:100%; height:34vh; min-height:190px; margin-top:12px; border-radius:18px; border:none;
+            background:var(--big); color:var(--big-text); font-size:30px; font-weight:800; letter-spacing:.01em;
+            transition:background .15s; }
+  #moment:active { background:var(--big); }
+  #moment small { display:block; font-size:15px; font-weight:600; margin-top:6px; opacity:.75; }
+  #moment.flash { background:var(--big-flash); transition:none; }
+  #missed { width:100%; margin-top:8px; color:var(--dim); background:transparent; }
+  .chips { display:none; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .chips.on { display:flex; }
+  .chips button { flex:1 1 20%; padding:12px 4px; }
+  #labels button { flex:1 1 40%; }
+  .chips .hint { flex-basis:100%; color:var(--dim); font-size:13px; text-align:center; }
+  .tap { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .tap:first-child { border-top:none; }
+  .tap .t { font-variant-numeric:tabular-nums; font-weight:600; }
+  .tap .l { color:var(--dim); flex:1; }
+  .tap { cursor:pointer; flex-wrap:wrap; }
+  .tap.open { background:var(--raised); margin:0 -8px; padding:8px; border-radius:8px; }
+  .tap .pick { display:flex; gap:6px; flex-basis:100%; }
+  .tap .pick button { flex:1; padding:8px 2px; font-size:14px; color:var(--text); }
+  .tap .pick button.on { border-color:var(--text); font-weight:600; }
+  .tap button { padding:4px 10px; color:var(--dim); }
+  .dim { color:var(--dim); font-size:14px; }
+  .actions { display:flex; gap:8px; margin-top:10px; }
+  .actions button { flex:1; }
+  #share { display:flex; align-items:center; justify-content:center; gap:8px; font-weight:600; }
+  #share svg { width:20px; height:20px; }
+  .danger { color:var(--danger); }
+  #msg { min-height:20px; font-size:14px; color:var(--done); margin-top:8px; text-align:center; }
+  details summary { color:var(--dim); font-size:14px; margin-top:14px; }
+  .past { display:flex; align-items:center; gap:8px; padding:6px 0; }
+  .past span { flex:1; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; margin-top:6px; }
+  .seg button { flex:1; border:none; border-radius:0; background:transparent; padding:8px; font-size:14px; color:var(--dim); }
+  .seg button.on { background:var(--raised); color:var(--text); font-weight:600; }
+</style>
+<script>
+  // the saved Appearance, before the page draws (no flash of the wrong colors)
+  try { const t = localStorage.getItem('game-taps-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<header><h1>Game Taps</h1><span id="clock"></span></header>
+
+<div class="card">
+  <div class="row"><input id="opp" placeholder="Opponent (optional)" autocomplete="off"><span class="dim" id="day"></span></div>
+  <div class="row" style="margin-top:10px">
+    <button class="kick" id="k1">1st half kickoff<small>tap at the whistle</small></button>
+    <button class="kick" id="k2">2nd half kickoff<small>tap at the whistle</small></button>
+  </div>
+</div>
+
+<button id="moment">Good play<small id="count">tap right after it happens</small></button>
+<div class="chips" id="labels">
+  <button data-l="Defense">Defense</button><button data-l="Attack">Attack</button>
+  <button data-l="Goal">Goal</button><button data-l="Great">Great</button>
+</div>
+<button id="missed">Missed one? Note a play from earlier</button>
+<div class="chips" id="ago">
+  <span class="hint">About how long ago did it happen?</span>
+  <button data-ago="30">30 s</button><button data-ago="60">1 min</button>
+  <button data-ago="120">2 min</button><button data-ago="300">5 min</button>
+</div>
+
+<div class="card">
+  <div id="list"><div class="dim">Your taps show here. Tap one to label it; ✕ removes it.</div></div>
+  <div class="actions">
+    <button id="share" aria-label="Share taps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/></svg>Share taps</button>
+  </div>
+  <div id="msg"></div>
+</div>
+
+<div class="card">
+  <div class="dim">After the game, tap <b>Share taps</b> and send them by email, Messages or AirDrop. On the
+    computer, paste them into the reel app (the game's <b>Game-day taps</b> box). Taps stay on this phone until
+    you remove them.</div>
+  <div class="actions"><button id="newGame">New game</button></div>
+  <details><summary>Earlier games on this phone</summary><div id="past"></div></details>
+  <div class="dim" style="margin-top:14px">Appearance</div>
+  <div class="seg" id="theme"><button data-t="auto">Auto</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'game-taps-v1';
+let store = load();
+let cur = store.games[store.current] || newGame();
+const timers = {};
+const LABELS = ['Defense', 'Attack', 'Goal', 'Great'];
+let openRow = null;  // the tap in the list being labeled
+
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.games) return s; } catch (e) {}
+  return { games: {}, current: null };
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(store)); }
+function today() { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
+function p2(n) { return String(n).padStart(2, '0'); }
+function newGame() {
+  const id = String(Date.now());
+  const g = { id, day: today(), opp: '', kickoffs: {}, moments: [] };
+  store.games[id] = g; store.current = id; save();
+  return g;
+}
+// local time with its UTC offset, e.g. 2026-12-06T10:03:12.400-06:00 (the reel app lines these up with the video)
+function iso(ms) {
+  const d = new Date(ms), off = -d.getTimezoneOffset(), sign = off >= 0 ? '+' : '-';
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:` +
+    `${p2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}${sign}${p2(Math.floor(Math.abs(off) / 60))}:${p2(Math.abs(off) % 60)}`;
+}
+function hms(ms) { const d = new Date(ms); return `${d.getHours() % 12 || 12}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; }
+function agoText(s) { return s >= 60 ? `about ${s / 60} min earlier` : `about ${s} s earlier`; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+
+function render() {
+  $('opp').value = cur.opp; $('day').textContent = cur.day;
+  for (const h of ['1', '2']) {
+    const b = $('k' + h), t = cur.kickoffs[h];
+    b.classList.toggle('done', !!t);
+    b.querySelector('small').textContent = t ? '✓ ' + hms(t) : 'tap at the whistle';
+  }
+  const n = cur.moments.length;
+  $('count').textContent = n ? `${n} tapped` : 'tap right after it happens';
+  const items = cur.moments.map((m, i) => ({ ...m, i })).sort((a, b) => b.t - a.t);
+  $('list').innerHTML = items.length ? items.map(m => `<div class="tap${m.i === openRow ? ' open' : ''}" data-row="${m.i}">
+    <span class="t">${hms(m.t)}</span>
+    <span class="l">${[m.label, m.ago ? agoText(m.ago) : ''].filter(Boolean).map(esc).join(' · ') || (m.i === openRow ? '' : 'tap to label')}</span>
+    <button data-del="${m.i}" aria-label="Remove">✕</button>
+    ${m.i === openRow ? `<div class="pick">${LABELS.map(l => `<button data-set="${l}" class="${m.label === l ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}</div>`).join('')
+    : '<div class="dim">Your taps show here. Tap one to label it; ✕ removes it.</div>';
+  $('list').querySelectorAll('[data-del]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    if (!confirm('Remove this tap?')) return;
+    cur.moments.splice(+b.dataset.del, 1); openRow = null; save(); render();
+  });
+  $('list').querySelectorAll('[data-row]').forEach(r => r.onclick = () => {
+    openRow = openRow === +r.dataset.row ? null : +r.dataset.row; render();
+  });
+  $('list').querySelectorAll('[data-set]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const m = cur.moments[openRow];
+    m.label = m.label === b.dataset.set ? '' : b.dataset.set;  // tap the chosen one again to clear it
+    openRow = null; save(); render();
+  });
+  const past = Object.values(store.games).filter(g => g.id !== cur.id).sort((a, b) => b.id - a.id);
+  $('past').innerHTML = past.length ? past.map(g => `<div class="past"><span>${g.day} ${g.opp ? 'vs ' + esc(g.opp) : ''}
+    · ${g.moments.length} taps</span><button data-open="${g.id}">Open</button><button class="danger" data-rm="${g.id}">Delete</button></div>`).join('')
+    : '<div class="dim" style="padding:6px 0">None.</div>';
+  $('past').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { cur = store.games[b.dataset.open]; store.current = cur.id; save(); render(); });
+  $('past').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    if (!confirm('Delete this game\'s taps from this phone?')) return;
+    delete store.games[b.dataset.rm]; save(); render();
+  });
+  const theme = localStorage.getItem('game-taps-theme') || 'auto';
+  $('theme').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
+}
+
+// a row of choices that hides itself after a few seconds
+function show(id, seconds) {
+  $(id).classList.add('on'); clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => $(id).classList.remove('on'), seconds * 1000);
+}
+function hide(id) { $(id).classList.remove('on'); clearTimeout(timers[id]); }
+function added() {
+  save(); render();
+  $('moment').classList.add('flash'); setTimeout(() => $('moment').classList.remove('flash'), 150);
+  if (navigator.vibrate) navigator.vibrate(40);
+  show('labels', 8);
+}
+
+$('moment').onclick = () => { openRow = null; cur.moments.push({ t: Date.now(), label: '' }); hide('ago'); added(); };
+$('missed').onclick = () => $('ago').classList.contains('on') ? hide('ago') : show('ago', 15);
+document.querySelectorAll('#ago [data-ago]').forEach(b => b.onclick = () => {
+  const s = +b.dataset.ago;
+  cur.moments.push({ t: Date.now() - s * 1000, label: '', ago: s }); hide('ago'); added();
+  say(`Noted a play from ${agoText(s).replace(' earlier', ' ago')}.`);
+});
+document.querySelectorAll('#labels button').forEach(b => b.onclick = () => {
+  const last = cur.moments[cur.moments.length - 1];
+  if (last) { last.label = b.dataset.l; save(); render(); }
+  hide('labels');
+});
+for (const h of ['1', '2']) $('k' + h).onclick = () => {
+  if (cur.kickoffs[h] && !confirm(`Replace the ${h === '1' ? '1st' : '2nd'} half kickoff time (${hms(cur.kickoffs[h])}) with now?`)) return;
+  cur.kickoffs[h] = Date.now(); save(); render();
+};
+$('opp').oninput = () => { cur.opp = $('opp').value; save(); };
+$('newGame').onclick = () => {
+  if (cur.moments.length && !confirm('Start a new game? This one stays on the phone under "Earlier games".')) return;
+  cur = newGame(); render();
+};
+$('theme').querySelectorAll('button').forEach(b => b.onclick = () => {
+  const t = b.dataset.t;
+  if (t === 'auto') { localStorage.removeItem('game-taps-theme'); delete document.documentElement.dataset.theme; }
+  else { localStorage.setItem('game-taps-theme', t); document.documentElement.dataset.theme = t; }
+  render();
+});
+
+function exportText() {
+  const lines = ['Game taps v1', `game: ${cur.day}${cur.opp ? ' vs ' + cur.opp : ''}`];
+  for (const h of ['1', '2']) if (cur.kickoffs[h]) lines.push(`kickoff ${h}: ${iso(cur.kickoffs[h])}`);
+  for (const m of cur.moments.slice().sort((a, b) => a.t - b.t)) {
+    lines.push(`moment: ${iso(m.t)}${m.label || m.ago ? ' | ' + (m.label || '') : ''}${m.ago ? ' | ' + agoText(m.ago) : ''}`);
+  }
+  return lines.join('\n') + '\n';
+}
+function say(t) { $('msg').textContent = t; setTimeout(() => { if ($('msg').textContent === t) $('msg').textContent = ''; }, 4000); }
+async function copy() {
+  try { await navigator.clipboard.writeText(exportText()); say('Copied. Paste it in the reel app.'); }
+  catch (e) { prompt('Copy this:', exportText()); }
+}
+$('share').onclick = async () => {
+  const text = exportText();
+  if (navigator.share) {
+    try { await navigator.share({ title: `Game taps ${cur.day}`, text }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  copy();  // no share sheet here (e.g. a computer): copy instead
+};
+
+// the clock, and keeping the screen on during the game where the phone allows it
+setInterval(() => $('clock').textContent = hms(Date.now()), 500);
+$('clock').textContent = hms(Date.now());
+async function keepAwake() { try { await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+keepAwake();
+// ask the browser not to clear the saved taps when space runs low
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+render();
+</script>
+</body>
+</html>
