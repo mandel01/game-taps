@@ -1,5 +1,5 @@
 // Works with no signal at the field: the page is kept on the phone after the first visit.
-const CACHE = 'game-taps-v4';
+const CACHE = 'game-taps-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -58,6 +58,7 @@
   #moment .elapsed { display:block; font-size:76px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums;
                      letter-spacing:-.02em; }
   #moment.running .label { font-size:22px; }
+  #moment [hidden] { display:none; }  /* the half and clock show only once a kickoff is tapped */
   #moment.flash { background:var(--big-flash); transition:none; }
   #missed { width:100%; margin-top:8px; color:var(--dim); background:transparent; }
   .chips { display:none; gap:8px; margin-top:8px; flex-wrap:wrap; }
@@ -141,6 +142,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'game-taps-v1';
 let store = load();
 let cur = store.games[store.current] || newGame();
+if (isEmpty(cur) && cur.day !== today()) { cur.day = today(); save(); }
 const timers = {};
 const LABELS = ['Defense', 'Attack', 'Goal', 'Great'];
 let openRow = null;  // the tap in the list being labeled
@@ -152,8 +154,12 @@ function load() {
 function save() { localStorage.setItem(KEY, JSON.stringify(store)); }
 function today() { const d = new Date(); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; }
 function p2(n) { return String(n).padStart(2, '0'); }
+function isEmpty(g) { return !g.moments.length && !Object.keys(g.kickoffs).length && !g.opp; }
 function newGame() {
-  const id = String(Date.now());
+  for (const g of Object.values(store.games)) if (isEmpty(g)) delete store.games[g.id];  // no empty games piling up
+  let n = Date.now();
+  while (store.games[String(n)]) n++;  // never reuse an existing game's id
+  const id = String(n);
   const g = { id, day: today(), opp: '', kickoffs: {}, moments: [] };
   store.games[id] = g; store.current = id; save();
   return g;
@@ -187,7 +193,7 @@ function render() {
     : '<div class="dim">Your taps show here. Tap one to label it; ✕ removes it.</div>';
   $('list').querySelectorAll('[data-del]').forEach(b => b.onclick = e => {
     e.stopPropagation();
-    if (!confirm('Remove this tap?')) return;
+    if (!confirm('⚠️ Remove this tap? This can\'t be undone.')) return;
     cur.moments.splice(+b.dataset.del, 1); openRow = null; save(); render();
   });
   $('list').querySelectorAll('[data-row]').forEach(r => r.onclick = () => {
@@ -202,12 +208,18 @@ function render() {
   const past = Object.values(store.games).filter(g => g.id !== cur.id).sort((a, b) => b.id - a.id);
   $('past').innerHTML = past.length ? past.map(g => `<div class="past"><span>${g.day} ${g.opp ? 'vs ' + esc(g.opp) : ''}
     · ${g.moments.length} taps</span><button data-open="${g.id}">Open</button><button class="danger" data-rm="${g.id}">Delete</button></div>`).join('')
+    + (past.length > 1 ? '<div class="actions"><button class="danger" id="rmAll">Delete all earlier games</button></div>' : '')
     : '<div class="dim" style="padding:6px 0">None.</div>';
   $('past').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { cur = store.games[b.dataset.open]; store.current = cur.id; save(); render(); });
   $('past').querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
-    if (!confirm('Delete this game\'s taps from this phone?')) return;
+    if (!confirm('⚠️ Delete this game\'s taps from this phone? This can\'t be undone.')) return;
     delete store.games[b.dataset.rm]; save(); render();
   });
+  if ($('rmAll')) $('rmAll').onclick = () => {
+    if (!confirm(`⚠️ Delete all ${past.length} earlier games from this phone? This can't be undone.`)) return;
+    for (const g of past) delete store.games[g.id];
+    save(); render();
+  };
   tick();
   const theme = localStorage.getItem('game-taps-theme') || 'auto';
   $('theme').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
@@ -291,7 +303,8 @@ function tick() {
   const show = at && at.since < 3 * 3600e3;  // stop showing it long after the game
   $('half').hidden = $('elapsed').hidden = !show;
   $('moment').classList.toggle('running', !!show);
-  if (show) { $('half').textContent = at.h + ' half'; $('elapsed').textContent = mmss(at.since); }
+  $('half').textContent = show ? at.h + ' half' : '';
+  $('elapsed').textContent = show ? mmss(at.since) : '';
 }
 setInterval(tick, 250);
 async function keepAwake() { try { await navigator.wakeLock.request('screen'); } catch (e) {} }
